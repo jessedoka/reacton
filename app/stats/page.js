@@ -12,6 +12,7 @@ import {
   Legend,
 } from 'chart.js'
 import { Line } from 'react-chartjs-2'
+import { groupResults } from '../../utils/history'
 import { getStoredScores } from '../../utils/localStorage'
 import Image from 'next/image'
 import Gold from '../../public/icons8-gold-medal-96.png'
@@ -22,10 +23,13 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, T
 
 export default function StatsPage() {
   const [scores, setScores] = useState([])
+  const [daily, setDaily] = useState({})
+  const [period, setPeriod] = useState('attempt')
   const [tries, setTries] = useState(0)
 
   useEffect(() => {
     const stored = getStoredScores()
+    setDaily(stored.daily)
     setScores(stored.prev)
     setTries(stored.tries)
   }, [])
@@ -35,19 +39,22 @@ export default function StatsPage() {
   const sorted = [...scores].sort((a, b) => a - b)
   const top3 = sorted.slice(0, 3)
 
-  const labels = scores.map((_, i) => i + 1)
+  const byAttempt = period === 'attempt'
+  const { labels, values } = byAttempt
+    ? { labels: scores.map((_, i) => i + 1), values: scores }
+    : groupResults(daily, period)
 
   const chartData = {
     labels,
     datasets: [
       {
-        label: 'Reaction Time (ms)',
+        label: byAttempt ? 'Reaction Time (ms)' : 'Average Reaction Time (ms)',
         fill: false,
         tension: 0.5,
         backgroundColor: 'rgba(75,192,192,1)',
         borderColor: 'rgba(78, 172, 207, 1)',
         borderWidth: 2,
-        data: scores,
+        data: values,
       },
     ],
   }
@@ -104,7 +111,25 @@ export default function StatsPage() {
       )}
 
       <div className="w-full max-w-[50rem] pt-4 px-4">
-        <Line data={chartData} options={chartOptions} />
+        <label className="flex items-center justify-center gap-2">
+          Reaction time
+          <select className="bg-card p-2 rounded-md" value={period} onChange={e => setPeriod(e.target.value)}>
+            <option value="attempt">By attempt</option>
+            <option value="day">Daily average</option>
+            <option value="week">Weekly average (Monday start)</option>
+            <option value="month">Monthly average</option>
+          </select>
+        </label>
+        {!byAttempt && (
+          <p className="text-center text-gray-400 text-sm my-2">
+            Averages include only attempts saved with a date. Older scores remain under By attempt.
+          </p>
+        )}
+        {values.length > 0 ? (
+          <Line data={chartData} options={chartOptions} />
+        ) : (
+          <p className="text-center">Complete a new test to start your history.</p>
+        )
       </div>
     </div>
   )
