@@ -15,6 +15,7 @@ import {
 import { Line } from 'react-chartjs-2'
 import Lightning from '../public/icons8-lightning-bolt-96.png'
 import Refresh from '../public/icons8-refresh-480.png'
+import { addResult } from '../utils/history'
 import { getStoredScores, setStoredScores } from '../utils/localStorage'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend)
@@ -24,18 +25,20 @@ export default function Reactionbox() {
   const [tries, setTries] = useState(0)
   const [lastScore, setLastScore] = useState(null)
   const [phase, setPhase] = useState('idle') // idle | waiting | go | reacted
+  const dailyRef = useRef({})
   const timerStartRef = useRef(0)
   const timeoutRef = useRef(null)
   const [currentResult, setCurrentResult] = useState(null)
 
   useEffect(() => {
     const stored = getStoredScores()
+    dailyRef.current = stored.daily
     setScores(stored.prev)
     setTries(stored.tries)
   }, [])
 
   const save = useCallback((newScores, newTries) => {
-    setStoredScores({ prev: newScores, tries: newTries })
+    setStoredScores({ prev: newScores, tries: newTries, daily: dailyRef.current })
   }, [])
 
   const handleStart = useCallback(() => {
@@ -50,7 +53,9 @@ export default function Reactionbox() {
 
   const handleClick = useCallback(() => {
     if (phase === 'go') {
-      const reactionTime = Date.now() - timerStartRef.current
+      const now = Date.now()
+      const reactionTime = now - timerStartRef.current
+      dailyRef.current = addResult(dailyRef.current, reactionTime, new Date(now))
       const newScores = [...scores, reactionTime]
       setScores(newScores)
       setCurrentResult(reactionTime)
